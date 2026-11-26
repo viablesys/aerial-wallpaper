@@ -50,6 +50,15 @@ if [ "${AERIAL_MODE:-}" = wallpaper ]; then
 else
   win=(--fs --input-default-bindings=yes)
 fi
+# AERIAL_FIT (fit/fill/stretch) and AERIAL_FLIP (none/horizontal/vertical/both), the video-fit and video-flip
+# settings, set by the extension per monitor. Flip is a GPU shader: vf=hflip would decode on the CPU.
+case ${AERIAL_FIT:-fit} in
+  fill) win+=(--panscan=1.0) ;;
+  stretch) win+=(--keepaspect=no) ;;
+esac
+case ${AERIAL_FLIP:-none} in
+  horizontal|vertical|both) win+=(--glsl-shaders="$here/../shaders/flip-$AERIAL_FLIP.glsl") ;;
+esac
 exec mpv "${win[@]}" "${extra[@]}" --shuffle --loop-playlist=inf --no-audio --hwdec=auto-safe --background-color=#000000 --force-window=immediate --no-osc --osd-level=0 \
   --really-quiet \
   --input-ipc-server="$sock" --script="$here/log-played.lua" "${files[@]}"

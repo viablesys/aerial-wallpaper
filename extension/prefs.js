@@ -20,6 +20,8 @@ const POSITIONS = [
     ['middle-left', 'Middle left'], ['center', 'Centre'], ['middle-right', 'Middle right'],
     ['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['bottom-right', 'Bottom right'],
 ];
+const FITS = [['fit', 'Fit (black bars)'], ['fill', 'Fill (crop)'], ['stretch', 'Stretch']];
+const FLIPS = [['none', 'None'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical'], ['both', 'Both']];
 
 function listPlaylists() {
     const names = [];
@@ -207,6 +209,8 @@ export default class AerialWallpaperPreferences extends ExtensionPreferences {
         const playlists = listPlaylists();
         video.add(this._choice(settings, 'playlist',
             [['', 'Default'], ...playlists.map(p => [p, p]), ...CATEGORIES.map(c => [c, `${c} (category)`])]));
+        video.add(this._choice(settings, 'video-fit', FITS));
+        video.add(this._choice(settings, 'video-flip', FLIPS));
         video.add(this._switch(settings, 'pause-when-covered'));
         video.add(this._switch(settings, 'overview-video'));
         const skip = new Adw.ActionRow({title: 'Current video', subtitle: 'Skip to the previous or next video on the primary monitor (others: Monitors page)'});
@@ -358,8 +362,8 @@ export default class AerialWallpaperPreferences extends ExtensionPreferences {
         dialog.present(window);
     }
 
-    // One group per monitor (connected, or with settings): video, playlist, Conky panel and its
-    // position. Edits go to the monitor's connector entry; other keys through the CLI.
+    // One group per monitor (connected, or with settings): video, playlist, fit, flip, Conky panel and
+    // its position. Edits go to the monitor's connector entry; other keys through the CLI.
     _monitorsPage(settings) {
         const page = new Adw.PreferencesPage({name: 'monitors', title: 'Monitors', icon_name: 'video-display-symbolic'});
         const intro = new Adw.PreferencesGroup({
@@ -399,35 +403,38 @@ export default class AerialWallpaperPreferences extends ExtensionPreferences {
             // The monitor's effective entry, "primary" entry included for the primary monitor.
             const effective = () => Monitors.entryFor(entries(), connector, primary);
 
-            const video = new Adw.SwitchRow({title: 'Video', subtitle: 'Play the Aerial video on this monitor'});
-            const playlist = new Adw.ComboRow({title: 'Playlist', model: Gtk.StringList.new(['Same as the Wallpaper page', ...playlists.map(([, l]) => l)])});
-            const conky = new Adw.SwitchRow({title: 'Conky panel', subtitle: 'Needs the panel switched on on the Conky page'});
-            const position = new Adw.ComboRow({title: 'Panel position', model: Gtk.StringList.new(['Same as the Conky page', ...POSITIONS.map(([, l]) => l)])});
             let syncing = false;
+            // A combo whose first row ("Same as ...") drops the override and the rest set it.
+            const overrides = [];
+            const override = (title, key, choices, same) => {
+                const row = new Adw.ComboRow({title, model: Gtk.StringList.new([same, ...choices.map(([, l]) => l)])});
+                row.connect('notify::selected', () => {
+                    const i = row.get_selected();
+                    if (!syncing)
+                        setKey(connector, primary, key, i === 0 ? undefined : choices[i - 1][0]);
+                });
+                overrides.push(e => row.set_selected(e && key in e ? 1 + Math.max(0, choices.findIndex(([v]) => v === e[key])) : 0));
+                return row;
+            };
+            const video = new Adw.SwitchRow({title: 'Video', subtitle: 'Play the Aerial video on this monitor'});
+            const playlist = override('Playlist', 'playlist', playlists, 'Same as the Wallpaper page');
+            const fit = override('Video fit', 'video-fit', FITS, 'Same as the Wallpaper page');
+            const flip = override('Video flip', 'video-flip', FLIPS, 'Same as the Wallpaper page');
+            const conky = new Adw.SwitchRow({title: 'Conky panel', subtitle: 'Needs the panel switched on on the Conky page'});
+            const position = override('Panel position', 'conky-position', POSITIONS, 'Same as the Conky page');
             const sync = () => {
                 syncing = true;
                 const e = effective();
                 video.set_active(e !== null && (e.aerial ?? true));
                 conky.set_active(e !== null && (e.conky ?? primary));
-                playlist.set_selected(e && 'playlist' in e ? 1 + Math.max(0, playlists.findIndex(([v]) => v === e.playlist)) : 0);
-                position.set_selected(e && 'conky-position' in e ? 1 + Math.max(0, POSITIONS.findIndex(([v]) => v === e['conky-position'])) : 0);
+                overrides.forEach(f => f(e));
                 syncing = false;
             };
             sync();
             syncs.push(sync);
             video.connect('notify::active', () => !syncing && setKey(connector, primary, 'aerial', video.active));
             conky.connect('notify::active', () => !syncing && setKey(connector, primary, 'conky', conky.active));
-            playlist.connect('notify::selected', () => {
-                const i = playlist.get_selected();
-                if (!syncing)
-                    setKey(connector, primary, 'playlist', i === 0 ? undefined : playlists[i - 1][0]);
-            });
-            position.connect('notify::selected', () => {
-                const i = position.get_selected();
-                if (!syncing)
-                    setKey(connector, primary, 'conky-position', i === 0 ? undefined : POSITIONS[i - 1][0]);
-            });
-            [video, playlist, conky, position].forEach(r => group.add(r));
+            [video, playlist, fit, flip, conky, position].forEach(r => group.add(r));
 
             const actions = new Adw.ActionRow({title: 'Overrides', subtitle: `aerial-wallpaper monitor ${connector} show`});
             if (!gone) {
@@ -498,7 +505,7 @@ export default class AerialWallpaperPreferences extends ExtensionPreferences {
             ['aerial-wallpaper set KEY VALUE', 'Change a setting; it applies immediately'],
             ['aerial-wallpaper next | prev | now [--monitor M]', 'Skip or show the current video'],
             ['aerial-wallpaper monitors', 'Connected monitors and what each one shows'],
-            ['aerial-wallpaper monitor M set KEY VALUE', 'Per-monitor override: aerial, conky, playlist, pause-when-covered, any conky-* key'],
+            ['aerial-wallpaper monitor M set KEY VALUE', 'Per-monitor override: aerial, conky, playlist, pause-when-covered, video-fit, video-flip, any conky-* key'],
             ['aerial-wallpaper monitor M unset KEY | reset', 'Drop one or all of a monitor\'s overrides'],
             ['aerial-wallpaper conky sections', 'Sections, in order'],
             ['aerial-wallpaper conky enable gpu', 'Show a section; disable hides it, move reorders'],

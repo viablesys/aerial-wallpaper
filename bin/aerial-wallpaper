@@ -11,10 +11,11 @@ extension applies changes immediately. Add --json to any read command for machin
   set KEY VALUE...           change a setting (lists: several values, or one JSON array)
   reset KEY | --all          back to the default
   playlists                  playlists in ~/Videos/aerial/.meta/playlists/ (a category name works too)
-  monitors                   connected monitors: connector, primary, video, playlist, panel
+  monitors                   connected monitors: connector, primary, video, playlist, fit/flip, panel
   monitor M show             M's overrides (M = a connector such as DP-1, or "primary")
   monitor M set KEY VALUE [KEY VALUE...]
                              override for M: aerial, conky (true/false), playlist, pause-when-covered,
+                             video-fit (fit/fill/stretch), video-flip (none/horizontal/vertical/both),
                              or any conky-* key except conky-enabled
   monitor M unset KEY...     drop overrides (M falls back to the global value)
   monitor M reset            drop all of M's overrides
@@ -233,6 +234,7 @@ def monitors_text(rows):
         lines.append(f"{r['connector']}{' (primary)' if r['primary'] else ''}  {w}x{h}+{x}+{y}\n"
                      f"  video     {video}\n"
                      f"  playlist  {r['playlist'] or '(default)'}\n"
+                     f"  fit       {r.get('fit', '?')}, flip {r.get('flip', '?')}\n"
                      f"  conky     {'on' if r['conky'] else 'off'}")
     return "\n".join(lines)
 
@@ -273,10 +275,11 @@ def status_text(s):
 def entry_type(key):
     if key in OWN_KEYS:
         return OWN_KEYS[key]
-    if key in ("playlist", "pause-when-covered") or (key.startswith("conky-") and key != "conky-enabled"):
+    if key in ("playlist", "pause-when-covered") or key.startswith("video-") or \
+            (key.startswith("conky-") and key != "conky-enabled"):
         if key in SCHEMA_OBJ.list_keys():
             return SCHEMA_OBJ.get_key(key).get_value_type().dup_string()
-    raise Fail(f"{key} can't be set per monitor; use aerial, conky, playlist, pause-when-covered or a conky-* key")
+    raise Fail(f"{key} can't be set per monitor; use aerial, conky, playlist, pause-when-covered, video-fit, video-flip or a conky-* key")
 
 
 def write_entries(entries):

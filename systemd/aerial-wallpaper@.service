@@ -7,7 +7,7 @@ Conflicts=aerial.service
 [Service]
 Type=simple
 Environment=AERIAL_MODE=wallpaper AERIAL_INSTANCE=%i
-# AERIAL_PLAYLIST for this monitor, written by the extension before it starts the unit.
+# AERIAL_PLAYLIST, AERIAL_FIT and AERIAL_FLIP for this monitor, written by the extension before it starts the unit.
 EnvironmentFile=-%t/aerial-wallpaper/%i.env
 ExecStart=%h/.local/bin/wall-aerial
 Restart=on-failure

@@ -69,6 +69,13 @@ Playback needs an mpv whose ffmpeg decodes HEVC (the decode test above shows it;
 ffmpeg is one way to get it) and works best with hardware decoding (`wall-aerial` passes `--hwdec=auto-safe`; `aerial-wallpaper status` and
 mpv's `hwdec-current` property show what was picked).
 
+On AMD, Fedora's own Mesa VA-API driver (in `mesa-dri-drivers`) has HEVC decoding compiled out, so mpv
+silently falls back to the CPU: about five cores per 4K monitor, and `hwdec-current` is `no`
+(`ffmpeg -v verbose -hwaccel vaapi -i <clip> -f null -` says `No support for codec hevc profile 2`). Install
+RPM Fusion's `mesa-va-drivers-freeworld`; libva looks in `/usr/lib64/dri-freeworld/` first, so nothing needs
+swapping. Then restart the players (`systemctl --user restart 'aerial-wallpaper@*'`); `hwdec-current` should be
+`vaapi`. Its version must match Mesa's: after a Mesa update, check it again.
+
 ## Choosing what plays
 
 `wall-aerial` takes one argument, or reads it from settings:

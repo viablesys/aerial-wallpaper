@@ -4,7 +4,8 @@
 //   aerial              play the video on this monitor (default true once the monitor has an entry)
 //   conky               show a Conky panel here (default: true on the primary monitor, false elsewhere;
 //                       conky-enabled stays the master switch)
-//   playlist, pause-when-covered and every conky-* key except conky-enabled: override the global value
+//   playlist, pause-when-covered, video-fit, video-flip and every conky-* key except conky-enabled:
+//                       override the global value
 //
 // The primary monitor uses the "primary" entry merged with its own connector's entry, and runs with
 // no entry at all, so an empty `monitors` behaves like the single-monitor extension. Other monitors
@@ -16,11 +17,17 @@ export const PRIMARY = 'primary';
 // Entry keys that are not global settings, with their GVariant types.
 export const OWN_KEYS = {aerial: 'b', conky: 'b'};
 
+// Global keys a monitor entry may override.
+export function perMonitor(key) {
+    return key === 'playlist' || key === 'pause-when-covered' || key.startsWith('video-') ||
+        (key.startsWith('conky-') && key !== 'conky-enabled');
+}
+
 // Keys an entry may hold -> GVariant type string.
 export function entryKeys(settings) {
     const keys = {...OWN_KEYS};
     for (const key of settings.settings_schema.list_keys()) {
-        if (key === 'playlist' || key === 'pause-when-covered' || (key.startsWith('conky-') && key !== 'conky-enabled'))
+        if (perMonitor(key))
             keys[key] = settings.settings_schema.get_key(key).get_value_type().dup_string();
     }
     return keys;

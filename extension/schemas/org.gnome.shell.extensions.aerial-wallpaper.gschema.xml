@@ -15,6 +15,18 @@
       <summary>Pause when covered</summary>
       <description>Pause a monitor's video while a fullscreen or fully maximized window covers that monitor. It always pauses while the screen is blanked.</description>
     </key>
+    <key name="video-fit" type="s">
+      <choices><choice value="fit"/><choice value="fill"/><choice value="stretch"/></choices>
+      <default>'fit'</default>
+      <summary>Video fit</summary>
+      <description>How the video fills a monitor whose shape differs from the video's: fit (whole picture, black bars), fill (cover the monitor, crop the overflow) or stretch (distort to the monitor's shape). Changing it restarts that monitor's video.</description>
+    </key>
+    <key name="video-flip" type="s">
+      <choices><choice value="none"/><choice value="horizontal"/><choice value="vertical"/><choice value="both"/></choices>
+      <default>'none'</default>
+      <summary>Video flip</summary>
+      <description>Mirror the video: none, horizontal (left-right), vertical (upside down) or both. Done on the GPU, so hardware decoding stays on. Changing it restarts that monitor's video.</description>
+    </key>
     <key name="overview-video" type="b">
       <default>true</default>
       <summary>Video in the overview</summary>
@@ -30,7 +42,7 @@
     <key name="monitors" type="a{sa{sv}}">
       <default>{}</default>
       <summary>Per-monitor settings</summary>
-      <description>Connector name (DP-1, HDMI-A-1; see `aerial-wallpaper monitors`) or "primary" -> overrides. Keys: aerial (b, play the video there; default true once a monitor has an entry), conky (b, show a Conky panel there; default true on the primary monitor, false elsewhere), and playlist, pause-when-covered or any conky-* key except conky-enabled. The primary monitor uses the "primary" entry merged with its own connector's entry, and plays even with no entry; other monitors stay plain until they get one.</description>
+      <description>Connector name (DP-1, HDMI-A-1; see `aerial-wallpaper monitors`) or "primary" -> overrides. Keys: aerial (b, play the video there; default true once a monitor has an entry), conky (b, show a Conky panel there; default true on the primary monitor, false elsewhere), and playlist, pause-when-covered, video-fit, video-flip or any conky-* key except conky-enabled. The primary monitor uses the "primary" entry merged with its own connector's entry, and plays even with no entry; other monitors stay plain until they get one.</description>
     </key>
 
     <!-- Conky -->

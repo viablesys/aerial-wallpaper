@@ -22,6 +22,7 @@ and Lua (`conky -v`). Wayland only; nothing here is tested on X11.
 | `bin/wall-aerial` | mpv launcher: playlists, skip list, wallpaper vs fullscreen mode, per-monitor instance |
 | `bin/aerial-now.lua` | mpv script: writes each monitor's current video for its panel |
 | `bin/log-played.lua` | mpv script: appends every video start to `~/Videos/aerial/.meta/played.log` |
+| `shaders/flip-*.glsl` | mpv user shaders for `video-flip` (GPU; `vf=hflip` would turn hardware decoding off) |
 | `bin/aerial-fetch` | Downloads the catalogue and the videos from Apple (aerial.md) |
 | `aerial.md` | The video library: where it lives, building, checking, playlists, skip list |
 | `systemd/aerial-wallpaper@.service`, `aerial-conky@.service` | Template units, instance = monitor id |
@@ -75,7 +76,7 @@ aerial-wallpaper set conky-enabled true     # master switch for all panels
 gsettings --schemadir extension/schemas get org.gnome.shell.extensions.aerial-wallpaper monitors
 ```
 
-Global keys: `playlist`, `pause-when-covered`, `overview-video`, `widget-classes`, `monitors`, and the
+Global keys: `playlist`, `video-fit`, `video-flip`, `pause-when-covered`, `overview-video`, `widget-classes`, `monitors`, and the
 `conky-*` keys (mode, custom path, position, margins, width, font, colours, opacity, interval, graphs,
 sections, disks, interface, process count, custom text).
 
@@ -86,7 +87,7 @@ Keys are connector names (`DP-1`, `HDMI-A-1`; `Meta-0`/`Meta-1` in the headless 
 
 - `aerial` (b): play a video there. Default true once the monitor has an entry.
 - `conky` (b): show a panel there. Default true on the primary monitor, false elsewhere; `conky-enabled` gates all.
-- `playlist`, `pause-when-covered`, and any `conky-*` key except `conky-enabled`.
+- `playlist`, `video-fit`, `video-flip`, `pause-when-covered`, and any `conky-*` key except `conky-enabled`.
 
 The primary monitor merges the `primary` entry with its own connector's entry (connector wins) and plays
 even with no entry; other monitors do nothing until they get one. So `monitors = {}` is the classic
@@ -107,7 +108,7 @@ For each monitor id (connector, sanitized to `[A-Za-z0-9_.-]`):
 | Thing | Name |
 |---|---|
 | Video unit | `aerial-wallpaper@ID.service` → `wall-aerial` with `AERIAL_MODE=wallpaper AERIAL_INSTANCE=ID` |
-| Its playlist | `$XDG_RUNTIME_DIR/aerial-wallpaper/ID.env` (`AERIAL_PLAYLIST=...`), written before (re)start |
+| Its playlist, fit, flip | `$XDG_RUNTIME_DIR/aerial-wallpaper/ID.env` (`AERIAL_PLAYLIST`, `AERIAL_FIT`, `AERIAL_FLIP`), written before (re)start; a change to any restarts that player |
 | mpv window / socket | app id `aerial-wallpaper-ID`, `$XDG_RUNTIME_DIR/aerial-mpv-ID.sock` (JSON IPC) |
 | Now playing | `$XDG_RUNTIME_DIR/aerial-wallpaper/now-ID` (`time<TAB>path`, from `aerial-now.lua`) |
 | Panel unit | `aerial-conky@ID.service` → `conky --config=~/.config/aerial-wallpaper/conky-ID.conf` |
@@ -115,7 +116,7 @@ For each monitor id (connector, sanitized to `[A-Za-z0-9_.-]`):
 | Layout | `$XDG_RUNTIME_DIR/aerial-wallpaper/state.json`: monitors, geometry, what runs where, sockets, units |
 
 `_sync()` in `extension.js` is the single reconciler: it resolves every connected monitor, then starts,
-restarts (playlist changed) or stops units, writes Conky configs, the state file, and re-places, re-pauses
+restarts (playlist, fit or flip changed) or stops units, writes Conky configs, the state file, and re-places, re-pauses
 and re-clones. It runs on enable, any settings change and `monitors-changed`. The extension stops
 `aerial-wallpaper@*`/`aerial-conky@*` on disable, and the shell disables extensions on lock, so nothing
 plays while locked. The units have no `[Install]`; never enable them.
@@ -152,7 +153,7 @@ Pick the smallest step that does the job.
 1. **Another window as a desktop widget, unplaced.** Any Wayland client with a stable app id (or X11 WM_CLASS): add it to `widget-classes` (`aerial-wallpaper set widget-classes "[\"AerialConky\", \"my-widget\"]"` or the Widgets page). It gets the desktop layer just above the video, all workspaces, out of alt-tab/overview/dash. The extension does not move it; it opens wherever mutter puts it. Layer-shell programs (eww, waybar, swaybg) do not work on GNOME; a second Conky with `out_to_wayland = true` and its own `own_window_class` does.
 2. **A different panel layout.** Custom mode (above), globally or per monitor: `aerial-wallpaper monitor DP-1 set conky-mode custom conky-custom-path ~/.config/conky/dp1.conf`.
 3. **A new generated section.** In `conky.js`: add it to `SECTIONS` and `SECTION_TITLES` and a builder in `parts` returning lines (use `heading()`, `label()`, `fontSpec()`; `settings` is the monitor's Overlay, `id` the monitor id). Then list it in the `conky-sections` description in the schema and in `SECTIONS` in `bin/aerial-wallpaper`. Prefs picks it up from `Conky.SECTIONS`. Run `tests/conky-test.sh`.
-4. **A new per-monitor key.** Globals are overridable automatically if they are `playlist`, `pause-when-covered` or `conky-*` (`monitors.js` `entryKeys`, CLI `entry_type`). A key that is not a global (like `aerial`, `conky`) goes in `OWN_KEYS` in both `monitors.js` and the CLI, with its default in `resolve()`; document it in the `monitors` schema description.
+4. **A new per-monitor key.** Globals are overridable automatically if they are `playlist`, `pause-when-covered`, `video-*` or `conky-*` (`monitors.js` `perMonitor`, CLI `entry_type`). A key that is not a global (like `aerial`, `conky`) goes in `OWN_KEYS` in both `monitors.js` and the CLI, with its default in `resolve()`; document it in the `monitors` schema description.
 5. **A new placed widget kind** (one window per monitor that the extension starts and positions, like the panels). Follow the Conky pattern: a template unit `aerial-X@.service`; a class prefix with `idFromClass()`; adopt it in `_recheck()`/`_adoptWidget()`; place it in `_placeWidget()` (today keyed to Conky classes); start/stop it in `_sync()` from a new `resolve()` flag; test-mode spawn in `_unit()`; a column in `state.json`, the CLI and the Monitors page. Keep widgets above video through `_keepWidgetsAbove()` (it checks the actor's `visible`, not `is_mapped()`: the session starts in the overview, where nothing is mapped).
 
 Settings plumbing for anything new: schema key (+ `glib-compile-schemas`), a row in `prefs.js`, the CLI picks

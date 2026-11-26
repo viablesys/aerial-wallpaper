@@ -47,7 +47,7 @@ export default class AerialWallpaper extends Extension {
         this._timers = new Set();
         this._paused = new Map();   // instance id -> last pause state sent
         this._layout = new Map();   // instance id -> {connector, index, primary, video, conky, settings}
-        this._running = {video: new Map(), conky: new Set()};  // id -> playlist; ids
+        this._running = {video: new Map(), conky: new Set()};  // id -> its env as JSON; ids
         this._procs = new Map();    // test mode: "video:id" / "conky:id" -> Gio.Subprocess
         // Test hook: in a headless test shell, don't touch the real user's systemd units; run the
         // players and panels as child processes instead.
@@ -164,12 +164,18 @@ export default class AerialWallpaper extends Extension {
 
         GLib.mkdir_with_parents(Monitors.stateDir(), 0o700);
         for (const l of want('video')) {
-            const playlist = l.settings.get_string('playlist');
-            if (this._running.video.get(l.id) === playlist)
+            // mpv takes these at start, so a change restarts that monitor's player.
+            const env = {
+                AERIAL_PLAYLIST: l.settings.get_string('playlist'),
+                AERIAL_FIT: l.settings.get_string('video-fit'),
+                AERIAL_FLIP: l.settings.get_string('video-flip'),
+            };
+            const key = JSON.stringify(env);
+            if (this._running.video.get(l.id) === key)
                 continue;
-            this._writeEnv(l.id, playlist);
-            this._unit(this._running.video.has(l.id) ? 'restart' : 'start', 'video', l.id, {AERIAL_PLAYLIST: playlist});
-            this._running.video.set(l.id, playlist);
+            this._writeEnv(l.id, env);
+            this._unit(this._running.video.has(l.id) ? 'restart' : 'start', 'video', l.id, env);
+            this._running.video.set(l.id, key);
             this._paused.delete(l.id);  // a new mpv starts playing: resend the current state
         }
         for (const id of [...this._running.video.keys()].filter(id => !this._layout.get(id)?.video)) {
@@ -202,9 +208,9 @@ export default class AerialWallpaper extends Extension {
         this._updateClones();
     }
 
-    _writeEnv(id, playlist) {
+    _writeEnv(id, env) {
         const path = GLib.build_filenamev([Monitors.stateDir(), `${id}.env`]);
-        GLib.file_set_contents(path, `AERIAL_PLAYLIST=${JSON.stringify(playlist)}\n`);
+        GLib.file_set_contents(path, Object.entries(env).map(([k, v]) => `${k}=${JSON.stringify(v)}\n`).join(''));
     }
 
     _writeState() {
@@ -214,6 +220,7 @@ export default class AerialWallpaper extends Extension {
                 connector: l.connector, id: l.id, index: l.index, primary: l.primary,
                 geometry: [g.x, g.y, g.width, g.height],
                 video: l.video, playlist: l.settings.get_string('playlist'), socket: Monitors.socketPath(l.id),
+                fit: l.settings.get_string('video-fit'), flip: l.settings.get_string('video-flip'),
                 unit: videoUnit(l.id),
                 conky: l.conky, config: Conky.configPath(l.id), conky_unit: Conky.unit(l.id),
             };

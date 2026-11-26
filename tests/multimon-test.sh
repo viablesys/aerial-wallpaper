@@ -2,7 +2,7 @@
 # Headless test for per-monitor settings: a throwaway gnome-shell (own D-Bus, dconf, data and runtime
 # dirs) with two virtual monitors, Meta-0 (3840x2160, primary) and Meta-1 (1920x1080). The extension
 # runs the players and panels as child processes (AERIAL_WALLPAPER_NO_SYSTEMD). Checks one mpv and one
-# Conky per monitor, their placement, per-monitor pause, and live changes through the CLI.
+# Conky per monitor, their placement, per-monitor pause, video fit/flip, and live changes through the CLI.
 # Screenshots land in tmp/multimon-test/run/*.png. Touches nothing in the real session.
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -65,6 +65,12 @@ exec dbus-run-session -- bash -c '
   gnome-extensions prefs aerial-wallpaper@viablesys > "$XDG_RUNTIME_DIR/prefs.log" 2>&1 &
   sleep 9
   grep -a -iE "error|exception|critical" "$XDG_RUNTIME_DIR/prefs.log" | head -5
+  echo "== CLI: primary fill + horizontal flip (restarts its player only)"
+  cli monitor primary set video-fit fill video-flip horizontal >/dev/null
+  sleep 4
+  echo "   Meta-0 panscan=$(ipc Meta-0 panscan) shaders=$(ipc Meta-0 glsl-shaders | sed "s|/[^\x27]*/||g")"
+  echo "   env: $(tr "\n" " " < "$XDG_RUNTIME_DIR/aerial-wallpaper/Meta-0.env")"
+  cli monitors | grep -E "^Meta|fit"
   echo "== conky configs"; ls "$XDG_CONFIG_HOME/aerial-wallpaper/"
   echo "== screenshots"; log | grep screenshot
   echo "== extension errors:"; grep -a -iE "error|exception|warn|critical" "$XDG_RUNTIME_DIR/shell.log" | grep -a -iE "aerial|conky|is_ready|JS" | grep -v "invalid window geometry" | head -10 || echo "   (none)"
