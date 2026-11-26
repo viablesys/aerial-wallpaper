@@ -31,12 +31,6 @@ category with just the clock and the current clip.
 
 ![The desktop after restyling the panel from the CLI](docs/screenshots/desktop-restyled.jpg)
 
-<p>
-<img src="docs/screenshots/conky-panel.jpg" alt="The full Conky panel" width="235">
-&nbsp;
-<img src="docs/screenshots/multimon-panel.jpg" alt="A minimal panel: clock and current clip" width="300">
-</p>
-
 ## Install
 
 Needs Fedora (or similar) with GNOME Shell 51 on Wayland, `mpv` and `conky`.
